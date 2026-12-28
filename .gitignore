@@ -1,0 +1,42 @@
+# ---------- 本地数据（含 API Key、客户资料，绝对不要提交）----------
+data/*.db
+data/*.db-*
+data/*.sqlite
+data/*.sqlite3
+data/*.sqlite3-*
+data/uploads/*
+!data/.gitkeep
+!data/uploads/.gitkeep
+
+# ---------- 导出与临时产物 ----------
+*.csv
+*.xlsx
+*.xls
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+
+# ---------- Python ----------
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---------- IDE / 操作系统 ----------
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 本地环境配置（如需）----------
+.env
+.env.local

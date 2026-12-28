@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>光伏外贸获客 Agent</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>PV</text></svg>">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">PV</div>
+      <div class="brand-text">
+        <div class="brand-title">光伏外贸获客 Agent</div>
+        <div class="brand-sub">后台自动跑 · 结果进待办 · 人工审核</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-view="todos" class="active">待办中心</button>
+      <button data-view="companies">客户库</button>
+      <button data-view="agent">Agent 任务</button>
+      <button data-view="dashboard">看板</button>
+      <button data-view="settings">设置</button>
+    </nav>
+    <div class="topbar-right">
+      <button class="chip" id="todo-chip" title="查看待办中心">待办 <b id="chip-todo">0</b></button>
+      <span class="pill warn hidden" id="ai-warning" title="未配置 DeepSeek Key，Agent 使用 mock 模式">AI 未配置 · mock</span>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- 待办中心（默认首页） -->
+    <section class="view active" id="view-todos">
+      <div class="page-head">
+        <div>
+          <h1>待办中心</h1>
+          <p class="page-sub">Agent 跑出来的结果先堆在这里，采纳后才进入客户库</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="btn-todo-refresh">刷新</button>
+          <button class="btn primary" data-go="agent">去 Agent 任务</button>
+        </div>
+      </div>
+      <div class="stat-grid compact" id="todo-stats">
+        <div class="stat-card"><div class="stat-label">待审核线索</div><div class="stat-value" id="todo-stat-lead">0</div><div class="stat-foot">Agent 新找到的公司</div></div>
+        <div class="stat-card sun"><div class="stat-label">待确认开发信</div><div class="stat-value" id="todo-stat-email">0</div><div class="stat-foot">发送前必须人工确认</div></div>
+        <div class="stat-card purple"><div class="stat-label">待跟进客户</div><div class="stat-value" id="todo-stat-followup">0</div><div class="stat-foot">已到计划跟进日期</div></div>
+        <div class="stat-card green"><div class="stat-label">累计采纳</div><div class="stat-value" id="todo-stat-accepted">0</div><div class="stat-foot">已进入客户库</div></div>
+      </div>
+      <div class="callout hidden" id="mock-callout">
+        当前未配置 DeepSeek Key：Agent 会用内置演示数据跑通全流程，产出的是假数据；配置 Key 后自动切换为真实分析。
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="segmented" id="todo-tabs">
+            <button data-type="lead" class="active">待审核线索</button>
+            <button data-type="email">待确认开发信</button>
+            <button data-type="followup">待跟进客户</button>
+            <button data-type="handled">已处理</button>
+          </div>
+          <div class="card-tools">
+            <input id="todo-q" placeholder="搜索公司 / 国家 / 产品" style="width:220px">
+            <button class="btn small" id="btn-todo-search">搜索</button>
+          </div>
+        </div>
+        <div class="bulk-bar">
+          <label class="check"><input type="checkbox" id="todo-select-all"> 全选本页</label>
+          <span class="muted" id="todo-selected">已选 0 条</span>
+          <div class="bulk-actions">
+            <button class="btn small primary" id="btn-todo-accept-batch">批量采纳</button>
+          </div>
+        </div>
+        <div id="todo-list" class="todo-grid"></div>
+        <div class="pager" id="todo-pager"></div>
+      </div>
+    </section>
+
+    <!-- 客户库 -->
+    <section class="view" id="view-companies">
+      <div class="page-head">
+        <div>
+          <h1>客户库</h1>
+          <p class="page-sub" id="company-sub">只有从待办中心采纳的线索才会进入这里</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn primary" id="btn-new-company">新建客户</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="filter-bar">
+          <input id="f-q" placeholder="搜索公司 / 官网 / 邮箱 / 产品">
+          <select id="f-status"><option value="all">全部状态</option></select>
+          <select id="f-country"><option value="">全部国家</option></select>
+          <select id="f-score">
+            <option value="">全部评分</option>
+            <option value="80-100">80-100 高优先级</option>
+            <option value="60-79">60-79 值得跟进</option>
+            <option value="40-59">40-59 待核实</option>
+            <option value="0-39">0-39 低相关</option>
+            <option value="unscored">未评分</option>
+          </select>
+          <input id="f-tag" placeholder="标签">
+          <select id="f-sort">
+            <option value="created_desc">最新创建</option>
+            <option value="score_desc">评分从高到低</option>
+            <option value="score_asc">评分从低到高</option>
+            <option value="followup_asc">跟进时间最近</option>
+            <option value="name_asc">公司名 A-Z</option>
+          </select>
+          <button class="btn" id="btn-filter">筛选</button>
+          <button class="btn ghost" id="btn-reset-filter">重置</button>
+        </div>
+        <div class="bulk-bar">
+          <label class="check"><input type="checkbox" id="select-all"> 全选本页</label>
+          <span class="muted" id="selected-count">已选 0 家</span>
+          <div class="bulk-actions">
+            <button class="btn small" data-bulk="score">AI 评分</button>
+            <button class="btn small" data-bulk="crawl">官网深挖 + 评分</button>
+            <button class="btn small" data-bulk="export">导出选中</button>
+            <button class="btn small" data-bulk="delete">删除</button>
+            <button class="btn small ghost" id="btn-export-filtered">导出当前筛选</button>
+          </div>
+        </div>
+        <div id="company-table" class="table-wrap"></div>
+        <div class="pager" id="company-pager"></div>
+      </div>
+    </section>
+
+    <!-- Agent 任务 -->
+    <section class="view" id="view-agent">
+      <div class="page-head">
+        <div>
+          <h1>Agent 任务</h1>
+          <p class="page-sub">配置目标关键词与市场，后台按计划自动跑，产出全部进入待办中心</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="btn-agent-refresh">刷新</button>
+          <button class="btn primary" id="btn-new-agent-task">新建任务</button>
+        </div>
+      </div>
+      <div class="callout">
+        同一个任务不会并发重跑；程序关闭后定时停止（开机自启见 README 的 Windows 计划任务说明）。任务运行在后台线程，界面不会卡住。
+      </div>
+      <div class="agent-banner hidden" id="agent-banner"></div>
+      <div class="card">
+        <div class="card-head"><h3>任务列表</h3><span class="muted" id="scheduler-note"></span></div>
+        <div id="agent-task-list" class="table-wrap"></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h3>运行记录</h3><span class="muted">点击查看日志</span></div>
+          <div id="agent-run-list" class="mini-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>运行日志</h3><span class="muted" id="agent-log-note">选择一条运行记录</span></div>
+          <div id="agent-log" class="run-log"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 看板 -->
+    <section class="view" id="view-dashboard">
+      <div class="page-head">
+        <div>
+          <h1>看板</h1>
+          <p class="page-sub">本周新增线索、待办采纳率与客户库状态</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="db-refresh">刷新数据</button>
+          <button class="btn primary" data-go="todos">去待办中心</button>
+        </div>
+      </div>
+      <div class="stat-grid" id="stat-grid"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h3>客户库各状态数量</h3><span class="muted" id="status-note"></span></div>
+          <div id="status-bars" class="bars"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>待办处理情况</h3><span class="muted" id="todo-note"></span></div>
+          <div id="todo-bars" class="bars"></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h3>最近 Agent 运行</h3><span class="muted"><a href="#agent">查看全部</a></span></div>
+          <div id="recent-runs" class="mini-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>最近进入客户库</h3></div>
+          <div id="recent-list" class="mini-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 设置 -->
+    <section class="view" id="view-settings">
+      <div class="page-head">
+        <div>
+          <h1>设置</h1>
+          <p class="page-sub">Key 只保存在本机 data\crm.db，不会上传到任何第三方服务器</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn primary" id="btn-save-settings">保存设置</button>
+        </div>
+      </div>
+      <form id="settings-form" class="settings-grid">
+        <div class="card">
+          <div class="card-head"><h3>DeepSeek 模型（OpenAI 兼容）</h3></div>
+          <label>服务商
+            <select name="ai_provider" id="ai-provider"></select>
+          </label>
+          <label>Base URL
+            <input name="ai_base_url" id="ai-base-url" placeholder="https://api.deepseek.com">
+          </label>
+          <label>模型名
+            <input name="ai_model" id="ai-model" list="ai-models" placeholder="deepseek-chat">
+            <datalist id="ai-models"></datalist>
+          </label>
+          <label>API Key
+            <input name="ai_api_key" id="ai-api-key" type="password" autocomplete="off" placeholder="留空表示不修改">
+          </label>
+          <div class="row">
+            <button type="button" class="btn" id="btn-test-ai">测试连接</button>
+            <button type="button" class="btn ghost small hidden" id="btn-clear-ai">清除 Key</button>
+            <span class="hint" id="ai-status"></span>
+          </div>
+          <p class="muted small">未配置 Key 时 Agent 进入 mock 模式：全链路可跑通，但产出是内置演示数据，界面会标注。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>搜索 API</h3></div>
+          <label>服务商
+            <select name="search_provider" id="search-provider"></select>
+          </label>
+          <label>API Key
+            <input name="search_api_key" id="search-api-key" type="password" autocomplete="off" placeholder="留空表示不修改">
+          </label>
+          <label>Google CSE 搜索引擎 ID（cx）
+            <input name="search_cx" id="search-cx" placeholder="仅 Google Custom Search 需要">
+          </label>
+          <div class="row">
+            <button type="button" class="btn" id="btn-test-search">测试搜索</button>
+            <button type="button" class="btn ghost small hidden" id="btn-clear-search">清除 Key</button>
+            <span class="hint" id="search-status"></span>
+          </div>
+          <p class="muted small" id="search-provider-hint"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>抓取参数</h3></div>
+          <label>并发数
+            <select name="crawl_concurrency">
+              <option value="1">1（最保守）</option>
+              <option value="2">2（推荐）</option>
+              <option value="3">3</option>
+            </select>
+          </label>
+          <label>请求间隔（秒）
+            <div class="row">
+              <input name="crawl_interval_min" type="number" step="0.5" min="1" max="10">
+              <span>至</span>
+              <input name="crawl_interval_max" type="number" step="0.5" min="1" max="10">
+            </div>
+          </label>
+          <label>请求超时（秒）
+            <input name="crawl_timeout" type="number" min="5" max="60">
+          </label>
+          <label>每个网站最多抓取页数
+            <input name="crawl_max_pages" type="number" min="1" max="5">
+          </label>
+          <label class="check"><input type="checkbox" name="crawl_respect_robots"> 遵守 robots.txt（建议保持开启）</label>
+          <p class="muted small">只抓首页、About、Contact 等公开页面；不抓领英、不绕过登录/验证码/付费墙。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Agent 参数</h3></div>
+          <label>单次运行最大步数（上限 15）
+            <input name="agent_max_steps" type="number" min="3" max="15">
+          </label>
+          <label>单次最多产出线索
+            <input name="agent_max_leads" type="number" min="1" max="10">
+          </label>
+          <label>自动写开发信的评分阈值
+            <input name="agent_email_threshold" type="number" min="0" max="100">
+          </label>
+          <label>无搜索 Key 时读取的本地 URL 列表（每行一个）
+            <textarea name="search_local_urls" rows="4" placeholder="https://example.com&#10;https://example.org"></textarea>
+          </label>
+          <p class="muted small">没有搜索 API 时，Agent 会读取这里的公开网址作为候选；仍为空则使用内置演示数据。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>我方信息（用于写开发信）</h3></div>
+          <label>公司名<input name="our_company"></label>
+          <label>写信人<input name="our_name"></label>
+          <label>主营产品<input name="our_products"></label>
+          <label>邮件签名<textarea name="our_signature" rows="4"></textarea></label>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- 客户详情抽屉 -->
+  <div class="drawer-mask" id="drawer-mask"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-title-wrap">
+        <h2 id="drawer-title">客户详情</h2>
+        <div class="muted" id="drawer-sub"></div>
+      </div>
+      <button class="icon-btn" id="drawer-close" title="关闭">×</button>
+    </div>
+    <div class="drawer-tabs" id="drawer-tabs">
+      <button data-dtab="info" class="active">资料与 AI</button>
+      <button data-dtab="contacts">联系人</button>
+      <button data-dtab="deals">商机</button>
+      <button data-dtab="activities">跟进</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root"></div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/todos.js"></script>
+  <script src="/static/js/agent.js"></script>
+  <script src="/static/js/dashboard.js"></script>
+  <script src="/static/js/companies.js"></script>
+  <script src="/static/js/settings.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

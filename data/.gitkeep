@@ -1,0 +1,2 @@
+# 该目录用于存放本地 SQLite 数据库与导入文件副本，内容不进版本库。
+# 首次运行 app.py 或 python init_db.py 会自动生成 data/crm.db。
